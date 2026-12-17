@@ -2601,7 +2601,9 @@ window.__BRAND__ = {"favicon-64.png":"data:image/png;base64,iVBORw0KGgoAAAANSUhE
     var heroImg = U.img((Core.PHOTO_INDEX['ca02'] || Core.PHOTO_INDEX['pa01'] || [''])[0]);
     return '<section class="hero">' +
       '<div class="hero-txt"><h1>' + esc(t('heroTitle')) + '</h1>' +
-        '<p class="hero-lead">' + esc(t('heroLine1')) + '<br>' + esc(t('heroLine2')) + '</p>' +
+        '<p class="hero-lead">' + (t('heroLine1')
+          ? esc(t('heroLine1')) + '<br>' + esc(t('heroLine2'))
+          : esc(t('heroSub'))) + '</p>' +
         (t('heroAccent') ? '<p class="hero-accent">' + esc(t('heroAccent')) + '</p>' : '') +
         (t('heroBrand') ? '<p class="hero-brand">' + esc(t('heroBrand')) + '</p>' : '') +
         '<div class="hero-cta"><a class="btn" href="#/search">' + esc(t('browse')) + '</a>' +
