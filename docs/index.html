@@ -181,7 +181,9 @@ p{margin:0}
 .hero{background:linear-gradient(105deg,#131921 0%,#22303f 55%,#2f4256 100%); color:#fff; border-radius:16px; overflow:hidden;
   display:grid; grid-template-columns:1.25fr .95fr; gap:10px; align-items:center}
 .hero-txt{padding:30px 30px}
-.hero h1{font-size:31px; margin-bottom:10px; letter-spacing:-.5px}
+.hero h1{font-size:31px; margin-bottom:10px; letter-spacing:-.5px; text-wrap:balance}
+/* English headline: break after the comma instead of leaving one word on its own line */
+html[lang="en"] .hero h1{max-width:20ch}
 .hero p{color:#cfd8e2; font-size:15px; max-width:46ch}
 /* hero copy: headline, two-line lead, bold accent, lighter brand line */
 .hero-lead{line-height:1.85; margin-top:2px}
