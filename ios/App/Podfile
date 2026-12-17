@@ -20,5 +20,19 @@ target 'App' do
 end
 
 post_install do |installer|
+  # Current Xcode only accepts deployment targets from 15.0 up, but the Capacitor
+  # podspecs and the generated Pods project still declare 13.0, which fails the
+  # archive step ("in target 'Capacitor' from project 'Pods'"). Force every pod
+  # target and the Pods project itself to the app's 15.0 so a fresh pod install
+  # on the build machine comes out correct.
+  installer.pods_project.targets.each do |target|
+    target.build_configurations.each do |config|
+      config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.0'
+    end
+  end
+  installer.pods_project.build_configurations.each do |config|
+    config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.0'
+  end
+
   assertDeploymentTarget(installer)
 end
