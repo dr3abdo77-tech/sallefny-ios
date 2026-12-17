@@ -1,0 +1,89 @@
+# Codemagic CI/CD - builds an UNSIGNED .ipa on a Codemagic macOS machine.
+# No Apple account, no certificates, no provisioning profiles: Sideloadly re-signs
+# the unsigned ipa with the user's own Apple ID on their Windows PC.
+# Free tier machine: mac_mini_m2 (the M4 / linux_x2 / linux_x4 / windows_x2 machines
+# require billing to be enabled, so they are deliberately not used here).
+
+workflows:
+  ios-unsigned-ipa:
+    name: iOS unsigned IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      node: lts
+      xcode: latest
+      cocoapods: default
+      vars:
+        XCODE_PROJECT_DIR: ios/App
+        XCODE_WORKSPACE: ios/App/App.xcworkspace
+        XCODE_SCHEME: App
+        IPA_NAME: Sallefny-unsigned.ipa
+    cache:
+      cache_paths:
+        - $HOME/Library/Caches/CocoaPods
+        - $HOME/.npm
+    scripts:
+      - name: Toolchain versions
+        script: |
+          set -e
+          node --version
+          npm --version
+          xcodebuild -version
+          pod --version
+
+      - name: Install JS dependencies
+        script: |
+          set -e
+          npm ci
+
+      - name: Sync the web build into the iOS project
+        script: |
+          set -e
+          npx cap sync ios
+          ls -la ios/App/App/public | head -5
+
+      - name: Install CocoaPods and show the scheme
+        script: |
+          set -e
+          cd "$XCODE_PROJECT_DIR"
+          pod install --repo-update
+          xcodebuild -list -workspace App.xcworkspace
+
+      - name: Archive for device with signing disabled
+        script: |
+          set -e
+          cd "$XCODE_PROJECT_DIR"
+          rm -rf build out
+          xcodebuild archive \
+            -workspace App.xcworkspace \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/App.xcarchive \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGN_ENTITLEMENTS="" \
+            EXPANDED_CODE_SIGN_IDENTITY=""
+
+      - name: Package Payload into an unsigned ipa
+        script: |
+          set -e
+          cd "$XCODE_PROJECT_DIR"
+          APP_PATH="build/App.xcarchive/Products/Applications/App.app"
+          if [ ! -d "$APP_PATH" ]; then
+            echo "App.app not found in the archive, listing what was produced:"
+            find build -name "*.app" -maxdepth 6 || true
+            exit 1
+          fi
+          rm -rf out
+          mkdir -p out/Payload
+          cp -R "$APP_PATH" out/Payload/
+          cd out
+          zip -qry "$IPA_NAME" Payload
+          ls -lh "$IPA_NAME"
+          shasum -a 256 "$IPA_NAME"
+    artifacts:
+      - ios/App/out/Sallefny-unsigned.ipa
+      - ios/App/build/App.xcarchive/Products/Applications/App.app
