@@ -451,6 +451,18 @@ p{margin:0}
   .splash{display:none !important}
 }
 
+/* ---------- checkout payment ---------- */
+.two-col{display:grid; grid-template-columns:1fr 1fr; gap:12px}
+.hint.bad{color:var(--bad)}
+.payproc{display:flex; align-items:center; gap:10px; margin-top:14px; font-weight:600; color:var(--ink)}
+.spin{width:18px; height:18px; border-radius:50%; display:inline-block;
+  border:2.5px solid rgba(18,69,88,.22); border-top-color:var(--ink); animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.done-panel{text-align:center; padding-block:26px}
+.done-mark{width:64px; height:64px; border-radius:50%; background:var(--okbg); color:var(--ok);
+  display:grid; place-items:center; font-size:34px; font-weight:700; margin:0 auto 12px}
+@media (max-width:520px){ .two-col{grid-template-columns:1fr} }
+
 </style>
 </head>
 <body>
@@ -1227,14 +1239,6 @@ window.__BRAND__ = {"favicon-64.png":"data:image/png;base64,iVBORw0KGgoAAAANSUhE
   var C = api.C;
 
   function digits(s) { return String(s == null ? '' : s).replace(/\D/g, ''); }
-  function simulateVisa(card) {
-    var d = digits(card);
-    if (d.length < 12 || d.length > 19) return { ok: false, reason: 'INVALID_CARD' };
-    var last4 = d.slice(-4);
-    if (last4 === '0002') return { ok: false, reason: 'DECLINED', last4: last4 };
-    return { ok: true, last4: last4, ref: 'SIM-VISA-' + last4 + '-' + (1000 + api.hashNum(d) % 9000) };
-  }
-
   function audit(db, actorId, action, target, note) {
     db.audit.push({ at: api.nowISO(), actorId: actorId || null, action: action, target: target || null, note: note || null });
   }
@@ -1244,6 +1248,8 @@ window.__BRAND__ = {"favicon-64.png":"data:image/png;base64,iVBORw0KGgoAAAANSUhE
   }
 
   function createBooking(db, req) {
+    // the card number never leaves the browser: only a mock outcome and the last 4 digits arrive
+    if (req.cardNumber || req.card || req.pan) return api.err('PAN_NOT_ACCEPTED');
     var renter = api.getUser(db, req.renterId);
     if (!renter || renter.role !== 'renter') return api.err('FORBIDDEN');
     if (req.requestKey) {
@@ -1302,24 +1308,28 @@ window.__BRAND__ = {"favicon-64.png":"data:image/png;base64,iVBORw0KGgoAAAANSUhE
       return { ok: true, order: order };
     }
 
-    var v = simulateVisa(req.cardNumber);
-    if (!v.ok) {
+    var pay = req.payment || {};
+    var last4 = String(pay.last4 || '').replace(/\D/g, '').slice(-4);
+    if (pay.outcome === 'declined' || pay.outcome === 'insufficient') {
       order.status = 'declined';
       order.payment.status = 'declined';
       order.holdExpiresAt = null;
       api.pushTimeline(order, 'declined', 'البنك رفض العملية', 'Card declined', renter.id);
-      audit(db, renter.id, 'payment_declined', order.code, v.reason);
-      return { ok: false, code: v.reason === 'DECLINED' ? 'CARD_DECLINED' : 'INVALID_CARD', orderId: order.id, orderCode: order.code };
+      audit(db, renter.id, 'payment_declined', order.code, pay.outcome);
+      return { ok: false, code: pay.outcome === 'declined' ? 'CARD_DECLINED' : 'INSUFFICIENT_FUNDS', orderId: order.id, orderCode: order.code };
     }
+    if (last4.length !== 4) return api.err('INVALID_CARD');
     order.status = 'confirmed';
-    order.payment = { method: 'visa', status: 'collected', last4: v.last4, ref: v.ref, due: 0, collected: order.quote.rent + order.quote.deliveryFee };
+    order.payment = { method: 'visa', status: 'collected', last4: last4,
+      ref: 'PAY-' + last4 + '-' + (1000 + api.hashNum(order.code + last4) % 9000), due: 0,
+      collected: order.quote.rent + order.quote.deliveryFee };
     order.deposit.status = 'held';
     order.holdExpiresAt = null;
     mEvent(order, 'rent_collected', order.quote.rent, 'visa (demo)');
     mEvent(order, 'delivery_collected', order.quote.deliveryFee, 'visa (demo)');
     mEvent(order, 'deposit_held', order.quote.deposit, 'held');
     api.pushTimeline(order, 'confirmed', 'تم الدفع وتأكيد الحجز', 'Payment approved, booking confirmed', renter.id);
-    audit(db, renter.id, 'booking_confirmed_visa', order.code, v.ref);
+    audit(db, renter.id, 'booking_confirmed_visa', order.code, order.payment.ref);
     return { ok: true, order: order };
   }
 
@@ -1613,7 +1623,7 @@ window.__BRAND__ = {"favicon-64.png":"data:image/png;base64,iVBORw0KGgoAAAANSUhE
     };
   }
 
-  api.simulateVisa = simulateVisa; api.createBooking = createBooking; api.advanceOrder = advanceOrder;
+  api.createBooking = createBooking; api.advanceOrder = advanceOrder;
   api.nextActions = nextActions; api.TRANS = TRANS; api.settleDeposit = settleDeposit;
   api.createPayoutRun = createPayoutRun; api.addReview = addReview; api.createListing = createListing;
   api.moderateListing = moderateListing; api.setBlocks = setBlocks; api.cancelOrder = cancelOrder;
@@ -1846,8 +1856,8 @@ window.__BRAND__ = {"favicon-64.png":"data:image/png;base64,iVBORw0KGgoAAAANSUhE
       account: 'حسابي', orders: 'طلباتي', cart: 'السلة', login: 'دخول', logout: 'خروج',
       ownerPanel: 'لوحة المالك', admin: 'الإدارة', signup: 'تسجيل',
       tagline: 'ليه تشتريها؟', simChip: 'نسخة تجريبية', simOnly: 'نسخة تجريبية للعرض', visaNote: 'بيتخصم المبلغ عند تأكيد الطلب.',
-      heroTitle: 'كل حاجة محتاجها، من حد عندها',
-      heroSub: 'المنصة بتستلم القطعة من المالك، توصّلها، تفحصها، وترجعها — والمستأجر بيحجز القطعة نفسها اللي شايفها، مش نوع منتج.',
+      heroTitle: 'كل حاجة محتاجها، من حد عنده',
+      heroSub: 'إحنا بناخد القطعة من صاحبها، نوصّلها، نفحصها، ونرجّعها تاني. وانت بتحجز نفس القطعة اللي شايفها قدامك.',
       browse: 'اتفرج على القطع', listItem: 'انشر قطعتك',
       catsTitle: 'اتفرج على الأقسام', featured: 'الأكثر طلبًا', packages: 'باكدجات جاهزة',
       howTitle: 'إزاي سلفني بتشتغل',
@@ -1875,8 +1885,15 @@ window.__BRAND__ = {"favicon-64.png":"data:image/png;base64,iVBORw0KGgoAAAANSUhE
       next: 'التالي', back: 'رجوع', confirm: 'تأكيد الحجز',
       delivSlot: 'ميعاد التسليم', pickSlot: 'ميعاد الاستلام',
       slotMorning: 'صباحًا (٩–١٢)', slotAfternoon: 'بعد الضهر (١٢–٤)', slotEvening: 'مساءً (٤–٨)',
+      cardNumber: 'رقم الكارت', cardName: 'اسم صاحب الكارت', cardExp: 'تاريخ الانتهاء', cardCvc: 'CVC',
+      cardHint: 'للتجربة: ⁦4242 4242 4242 4242⁩ بينجح، و⁦4000 0000 0000 0002⁩ بيترفض، و⁦4000 0000 0000 9995⁩ رصيد غير كافٍ.',
+      cardBadNumber: 'رقم الكارت ناقص.', cardBadExp: 'تاريخ الانتهاء مش صح (MM/YY).', cardBadCvc: 'CVC لازم ٣ أرقام.',
+      cardBadName: 'اكتب اسم صاحب الكارت.',
+      paying: 'بيتم تنفيذ الدفع…', payRetry: 'جرّب تاني', payDeclined: 'البنك رفض العملية. بياناتك زي ما هي، جرّب كارت تاني.',
+      payInsufficient: 'رصيد الكارت مش كافي. جرّب كارت تاني أو ادفع كاش عند الاستلام.',
+      orderDone: 'تم الدفع وإنشاء الطلب', orderDoneCod: 'تم إنشاء الطلب، والكاش عند الاستلام', orderNumber: 'رقم الطلب',
+      trackOrder: 'تتبع الطلب',
       payVisa: 'فيزا', payCod: 'كاش عند الاستلام',
-      cardNumber: 'رقم الكارت', cardHint: 'أي ١٦ رقم بيتقبل.',
       useDeclineCard: 'استخدم كارت بيترفض', codNote: 'الكاش بيتحصل عند التسليم وبيتسجل على الطلب.',
       reviewNote: 'راجع التفاصيل. لو التواريخ اتغيرت، السيستم بيرفض وبيطلب مراجعة جديدة — مفيش استبدال تلقائي.',
       orderConfirmed: 'تم تأكيد الحجز', viewOrder: 'تتبع الطلب',
@@ -1947,8 +1964,15 @@ window.__BRAND__ = {"favicon-64.png":"data:image/png;base64,iVBORw0KGgoAAAANSUhE
       next: 'Next', back: 'Back', confirm: 'Confirm booking',
       delivSlot: 'Delivery slot', pickSlot: 'Pickup slot',
       slotMorning: 'Morning (9–12)', slotAfternoon: 'Afternoon (12–4)', slotEvening: 'Evening (4–8)',
+      cardNumber: 'Card number', cardName: 'Cardholder name', cardExp: 'Expiry', cardCvc: 'CVC',
+      cardHint: 'For the demo: ⁦4242 4242 4242 4242⁩ is approved, ⁦4000 0000 0000 0002⁩ is declined, ⁦4000 0000 0000 9995⁩ is insufficient funds.',
+      cardBadNumber: 'Card number is incomplete.', cardBadExp: 'Expiry must be MM/YY.', cardBadCvc: 'CVC needs 3 digits.',
+      cardBadName: 'Enter the cardholder name.',
+      paying: 'Processing payment…', payRetry: 'Try again', payDeclined: 'The bank declined the payment. Your details are kept, try another card.',
+      payInsufficient: 'Not enough funds on that card. Try another card, or pay cash on delivery.',
+      orderDone: 'Payment approved, order created', orderDoneCod: 'Order created, cash on delivery', orderNumber: 'Order number',
+      trackOrder: 'Track the order',
       payVisa: 'Visa', payCod: 'Cash on delivery',
-      cardNumber: 'Card number', cardHint: 'Any 16 digits are accepted.',
       useDeclineCard: 'Use a declining card', codNote: 'Cash is collected at delivery and recorded on the order.',
       reviewNote: 'Review the details. If dates changed, the server rejects the booking and asks for a fresh review — never a silent substitution.',
       orderConfirmed: 'Booking confirmed', viewOrder: 'Track order',
@@ -2863,7 +2887,18 @@ window.__BRAND__ = {"favicon-64.png":"data:image/png;base64,iVBORw0KGgoAAAANSUhE
   function coErr() {
     return state.checkout.error ? '<div class="err">' + esc(state.checkout.error) + '</div>' : '';
   }
+  function coDone(c) {
+    return '<h1 style="font-size:22px">' + esc(t('orderDone')) + '</h1>' +
+      '<div class="panel done-panel">' +
+        '<div class="done-mark">✓</div>' +
+        '<h4>' + esc(c.method === 'cod' ? t('orderDoneCod') : t('orderDone')) + '</h4>' +
+        '<div class="sum total mt12"><span>' + esc(t('orderNumber')) + '</span><span>' + esc(c.done.code) + '</span></div>' +
+        '<div class="row mt16"><a class="btn" href="#/order/' + esc(c.done.id) + '">' + esc(t('trackOrder')) + '</a>' +
+        '<a class="btn btn-ghost" href="#/search">' + esc(t('keepShopping')) + '</a></div>' +
+      '</div>';
+  }
   async function checkout() {
+    if (state.checkout.done) return coDone(state.checkout);
     var lines = Cart.lines();
     if (!lines.length) return U.emptyBox(t('cartEmpty'), '<a class="btn mt16" href="#/search">' + esc(t('browse')) + '</a>');
     ensureDates();
@@ -2903,6 +2938,23 @@ window.__BRAND__ = {"favicon-64.png":"data:image/png;base64,iVBORw0KGgoAAAANSUhE
         '<div class="row mt16"><button class="btn" data-act="co-next">' + esc(t('next')) + '</button>' +
         '<button class="btn btn-ghost" data-act="co-back">' + esc(t('back')) + '</button></div></div>';
     } else if (c.step === 3) {
+      var cardForm = c.method === 'visa' ? (
+        '<div class="field mt12"><label>' + esc(t('cardNumber')) + '</label>' +
+          '<input id="co-card" inputmode="numeric" autocomplete="cc-number" placeholder="4242 4242 4242 4242" value="' + esc(c.card || '') + '">' +
+          (c.errs && c.errs.number ? '<div class="hint bad">' + esc(t('cardBadNumber')) + '</div>' : '') + '</div>' +
+        '<div class="field"><label>' + esc(t('cardName')) + '</label>' +
+          '<input id="co-cardname" autocomplete="cc-name" value="' + esc(c.cardName || '') + '">' +
+          (c.errs && c.errs.name ? '<div class="hint bad">' + esc(t('cardBadName')) + '</div>' : '') + '</div>' +
+        '<div class="two-col">' +
+          '<div class="field"><label>' + esc(t('cardExp')) + '</label>' +
+            '<input id="co-exp" inputmode="numeric" autocomplete="cc-exp" placeholder="MM/YY" value="' + esc(c.cardExp || '') + '">' +
+            (c.errs && c.errs.exp ? '<div class="hint bad">' + esc(t('cardBadExp')) + '</div>' : '') + '</div>' +
+          '<div class="field"><label>' + esc(t('cardCvc')) + '</label>' +
+            '<input id="co-cvc" inputmode="numeric" autocomplete="cc-csc" placeholder="123" value="' + esc(c.cardCvc || '') + '">' +
+            (c.errs && c.errs.cvc ? '<div class="hint bad">' + esc(t('cardBadCvc')) + '</div>' : '') + '</div>' +
+        '</div>' +
+        '<div class="hint">' + esc(t('cardHint')) + '</div>'
+      ) : '';
       body = '<div class="panel">' + coErr() +
         '<label class="opt ' + (c.method === 'visa' ? 'on' : '') + '"><input type="radio" name="pm" value="visa" data-act="co-method" ' +
           (c.method === 'visa' ? 'checked' : '') + '><div><div class="b">' + esc(t('payVisa')) + '</div>' +
@@ -2910,10 +2962,7 @@ window.__BRAND__ = {"favicon-64.png":"data:image/png;base64,iVBORw0KGgoAAAANSUhE
         '<label class="opt ' + (c.method === 'cod' ? 'on' : '') + '"><input type="radio" name="pm" value="cod" data-act="co-method" ' +
           (c.method === 'cod' ? 'checked' : '') + '><div><div class="b">' + esc(t('payCod')) + '</div>' +
           '<div class="xs muted">' + esc(t('codNote')) + '</div></div></label>' +
-        (c.method === 'visa' ? '<div class="field mt12"><label>' + esc(t('cardNumber')) + '</label>' +
-          '<input id="co-card" inputmode="numeric" placeholder="4242 4242 4242 4242" value="' + esc(c.card) + '">' +
-          '<div class="hint">' + esc(t('cardHint')) + '</div>' +
-          '<button class="btn btn-ghost btn-sm mt8" data-act="co-decline-card">' + esc(t('useDeclineCard')) + '</button></div>' : '') +
+        cardForm +
         '<div class="row mt16"><button class="btn" data-act="co-next">' + esc(t('next')) + '</button>' +
         '<button class="btn btn-ghost" data-act="co-back">' + esc(t('back')) + '</button></div></div>';
     } else {
@@ -2931,8 +2980,10 @@ window.__BRAND__ = {"favicon-64.png":"data:image/png;base64,iVBORw0KGgoAAAANSUhE
         '<div class="sum"><span>' + esc(t('deposit')) + '</span><span>' + money(qt.deposit) + '</span></div>' +
         '<div class="sum total"><span>' + esc(t('dueNow')) + '</span><span>' + money(qt.due) + '</span></div>' +
         '<p class="xs muted mt8">' + esc(t('reviewNote')) + '</p>' +
-        '<div class="row mt12"><button class="btn" data-act="co-confirm">' + esc(t('confirm')) + '</button>' +
-        '<button class="btn btn-ghost" data-act="co-back">' + esc(t('back')) + '</button></div></div>';
+        (c.processing
+          ? '<div class="payproc"><span class="spin"></span><span>' + esc(t('paying')) + '</span></div>'
+          : '<div class="row mt12"><button class="btn" data-act="co-confirm">' + esc(t('confirm')) + '</button>' +
+            '<button class="btn btn-ghost" data-act="co-back">' + esc(t('back')) + '</button></div>') + '</div>';
     }
     return head + '<div class="two"><div>' + body + '</div><div class="panel">' +
       '<h4>' + esc(t('total')) + '</h4>' +
@@ -3406,12 +3457,6 @@ window.__BRAND__ = {"favicon-64.png":"data:image/png;base64,iVBORw0KGgoAAAANSUhE
       render(); return;
     }
     if (act === 'co-method') { s.checkout.method = el.value; s.checkout.error = null; render(); return; }
-    if (act === 'co-decline-card') {
-      var ci = document.getElementById('co-card');
-      if (ci) { ci.value = '4000 0000 0000 0002'; s.checkout.card = ci.value; }
-      U.toast(I.lang === 'ar' ? 'الكارت التجريبي ده بيترفض دايمًا، جرّب كارت تاني' : 'This demo card always declines, try another card');
-      return;
-    }
     if (act === 'co-next') {
       var c = s.checkout;
       if (c.step === 1) {
@@ -3432,10 +3477,32 @@ window.__BRAND__ = {"favicon-64.png":"data:image/png;base64,iVBORw0KGgoAAAANSUhE
         c.step = 3; c.error = null; render(); return;
       }
       if (c.step === 3) {
+        c.error = null;
         if (c.method === 'visa') {
-          var cv = ((document.getElementById('co-card') || {}).value || '').replace(/\D/g, '');
-          if (cv.length < 12) { c.error = I.err('INVALID_CARD'); render(); return; }
-          c.card = cv;
+          var val = function (id) { return ((document.getElementById(id) || {}).value || '').trim(); };
+          var num = val('co-card').replace(/\D/g, '');
+          var exp = val('co-exp').replace(/\s/g, '');
+          var cvc = val('co-cvc').replace(/\D/g, '');
+          var nm = val('co-cardname');
+          var errs = {};
+          if (num.length < 15 || num.length > 16) errs.number = true;
+          var m = /^(0[1-9]|1[0-2])\/?(\d{2})$/.exec(exp);
+          var okExp = false;
+          if (m) {
+            var yy = 2000 + parseInt(m[2], 10);
+            var mm = parseInt(m[1], 10);
+            var now = new Date();
+            okExp = yy > now.getFullYear() || (yy === now.getFullYear() && mm >= now.getMonth() + 1);
+          }
+          if (!okExp) errs.exp = true;
+          if (cvc.length < 3 || cvc.length > 4) errs.cvc = true;
+          if (nm.length < 2) errs.name = true;
+          c.card = num;
+          c.cardExp = exp;
+          c.cardCvc = cvc;
+          c.cardName = nm;
+          c.errs = Object.keys(errs).length ? errs : null;
+          if (c.errs) { render(); return; }
         }
         c.step = 4; c.error = null; c.requestKey = null; render(); return;
       }
@@ -3445,18 +3512,40 @@ window.__BRAND__ = {"favicon-64.png":"data:image/png;base64,iVBORw0KGgoAAAANSUhE
     if (act === 'co-confirm') {
       var co = s.checkout;
       if (!App.user) { go('#/login'); return; }
+      if (co.processing) return;
+      // mock decision, made here in the browser: the card number never leaves this function
+      var outcome = 'ok';
+      var last4 = String(co.card || '').slice(-4);
+      if (co.method === 'visa') {
+        if (last4 === '0002') outcome = 'declined';
+        else if (last4 === '9995') outcome = 'insufficient';
+      }
+      co.processing = true; co.error = null; render();
+      await new Promise(function (r) { setTimeout(r, co.method === 'visa' ? 1900 : 900); });
+      if (outcome !== 'ok') {
+        co.processing = false;
+        co.step = 3;
+        co.error = outcome === 'declined' ? I.t('payDeclined') : I.t('payInsufficient');
+        render();
+        return;
+      }
       if (!co.requestKey) co.requestKey = 'req-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
       var payload = {
         listingIds: Cart.ids(), start: s.dates.start, end: s.dates.end,
         deliverySlot: co.slots.delivery || 'morning', pickupSlot: co.slots.pickup || 'evening',
-        address: co.address, method: co.method, cardNumber: co.card, requestKey: co.requestKey
+        address: co.address, method: co.method,
+        payment: co.method === 'visa' ? { method: 'visa', last4: last4, outcome: outcome } : { method: 'cod' },
+        requestKey: co.requestKey
       };
       var res = await API.book(payload);
+      co.processing = false;
       if (res.ok) {
         Cart.clear();
+        co.done = { code: res.order.code, id: res.order.id };
+        co.card = ''; co.cardCvc = ''; co.cardExp = ''; co.cardName = ''; co.errs = null;
         co.step = 1; co.requestKey = null; co.error = null;
         U.toast(I.t('orderConfirmed'));
-        go('#/order/' + res.order.id);
+        render();
         return;
       }
       if (res.code === 'CONFLICT') {
@@ -3663,6 +3752,20 @@ window.__BRAND__ = {"favicon-64.png":"data:image/png;base64,iVBORw0KGgoAAAANSUhE
     var q = document.getElementById('search-q').value.trim();
     var cat = document.getElementById('search-cat').value;
     go('#/search?' + V.qs({ q: q, cat: cat }));
+  });
+
+  document.addEventListener('input', function (e) {
+    var t = e.target;
+    if (!t || !t.id) return;
+    if (t.id === 'co-card') {
+      var d = t.value.replace(/\D/g, '').slice(0, 16);
+      t.value = d.replace(/(.{4})/g, '$1 ').trim();
+    } else if (t.id === 'co-exp') {
+      var v = t.value.replace(/\D/g, '').slice(0, 4);
+      t.value = v.length > 2 ? v.slice(0, 2) + '/' + v.slice(2) : v;
+    } else if (t.id === 'co-cvc') {
+      t.value = t.value.replace(/\D/g, '').slice(0, 4);
+    }
   });
 
   document.addEventListener('change', function (e) {
