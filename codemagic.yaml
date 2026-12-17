@@ -84,6 +84,33 @@ workflows:
           zip -qry "$IPA_NAME" Payload
           ls -lh "$IPA_NAME"
           shasum -a 256 "$IPA_NAME"
+      - name: Verify what actually went into the ipa
+        script: |
+          set -e
+          cd "$XCODE_PROJECT_DIR"
+          APP="out/Payload/App.app"
+          echo "== App.app, two levels"
+          find "$APP" -maxdepth 2 | sort | head -80
+          if [ ! -f "$APP/public/index.html" ]; then
+            echo "MISSING public/index.html inside the app bundle"
+            exit 1
+          fi
+          SIZE=$(wc -c < "$APP/public/index.html" | tr -d ' ')
+          echo "public/index.html bytes: $SIZE"
+          if [ "$SIZE" -lt 1000000 ]; then
+            echo "index.html is only $SIZE bytes, the web build did not make it in"
+            exit 1
+          fi
+          echo "== embedded frameworks"
+          ls -la "$APP/Frameworks" || echo "NO Frameworks directory at all"
+          echo "== signature state (expected: unsigned)"
+          codesign -dvvv "$APP" 2>&1 | head -6 || true
+          if [ -d "$APP/Frameworks/Capacitor.framework" ]; then
+            codesign -dvvv "$APP/Frameworks/Capacitor.framework" 2>&1 | head -6 || true
+          fi
+          echo "== binary architectures"
+          lipo -info "$APP/App" || true
+
     artifacts:
       - ios/App/out/Sallefny-unsigned.ipa
       - ios/App/build/App.xcarchive/Products/Applications/App.app
