@@ -1886,7 +1886,7 @@ window.__BRAND__ = {"favicon-64.png":"data:image/png;base64,iVBORw0KGgoAAAANSUhE
       delivSlot: 'ميعاد التسليم', pickSlot: 'ميعاد الاستلام',
       slotMorning: 'صباحًا (٩–١٢)', slotAfternoon: 'بعد الضهر (١٢–٤)', slotEvening: 'مساءً (٤–٨)',
       cardNumber: 'رقم الكارت', cardName: 'اسم صاحب الكارت', cardExp: 'تاريخ الانتهاء', cardCvc: 'CVC',
-      cardHint: 'للتجربة: ⁦4242 4242 4242 4242⁩ بينجح، و⁦4000 0000 0000 0002⁩ بيترفض، و⁦4000 0000 0000 9995⁩ رصيد غير كافٍ.',
+      cardHint: 'للتجربة: أي رقم كارت من ١٦ رقم بيقبل.',
       cardBadNumber: 'رقم الكارت ناقص.', cardBadExp: 'تاريخ الانتهاء مش صح (MM/YY).', cardBadCvc: 'CVC لازم ٣ أرقام.',
       cardBadName: 'اكتب اسم صاحب الكارت.',
       paying: 'بيتم تنفيذ الدفع…', payRetry: 'جرّب تاني', payDeclined: 'البنك رفض العملية. بياناتك زي ما هي، جرّب كارت تاني.',
@@ -1965,7 +1965,7 @@ window.__BRAND__ = {"favicon-64.png":"data:image/png;base64,iVBORw0KGgoAAAANSUhE
       delivSlot: 'Delivery slot', pickSlot: 'Pickup slot',
       slotMorning: 'Morning (9–12)', slotAfternoon: 'Afternoon (12–4)', slotEvening: 'Evening (4–8)',
       cardNumber: 'Card number', cardName: 'Cardholder name', cardExp: 'Expiry', cardCvc: 'CVC',
-      cardHint: 'For the demo: ⁦4242 4242 4242 4242⁩ is approved, ⁦4000 0000 0000 0002⁩ is declined, ⁦4000 0000 0000 9995⁩ is insufficient funds.',
+      cardHint: 'For the demo: any 16-digit card number is accepted.',
       cardBadNumber: 'Card number is incomplete.', cardBadExp: 'Expiry must be MM/YY.', cardBadCvc: 'CVC needs 3 digits.',
       cardBadName: 'Enter the cardholder name.',
       paying: 'Processing payment…', payRetry: 'Try again', payDeclined: 'The bank declined the payment. Your details are kept, try another card.',
@@ -3513,10 +3513,12 @@ window.__BRAND__ = {"favicon-64.png":"data:image/png;base64,iVBORw0KGgoAAAANSUhE
       var co = s.checkout;
       if (!App.user) { go('#/login'); return; }
       if (co.processing) return;
-      // mock decision, made here in the browser: the card number never leaves this function
+      // mock decision, made here in the browser: the card number never leaves this function.
+      // every card number succeeds. The decline and insufficient-funds branches stay here, dormant,
+      // behind a flag: set window.SALLEFNY_CARD_OUTCOMES = true in the console to switch them on.
       var outcome = 'ok';
       var last4 = String(co.card || '').slice(-4);
-      if (co.method === 'visa') {
+      if (co.method === 'visa' && window.SALLEFNY_CARD_OUTCOMES === true) {
         if (last4 === '0002') outcome = 'declined';
         else if (last4 === '9995') outcome = 'insufficient';
       }
