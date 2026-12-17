@@ -1,7 +1,12 @@
 require_relative '../../node_modules/@capacitor/ios/scripts/pods_helpers'
 
 platform :ios, '15.0'
-use_frameworks!
+# Static linkage on purpose: this app is distributed as an unsigned ipa that
+# Sideloadly re-signs on a Windows PC. Dynamic pods put Capacitor.framework inside
+# the app bundle as a nested dylib that has to be re-signed separately, which is a
+# common cause of an instant crash on launch. Static linkage compiles the pods into
+# the app binary, so there is nothing nested left to sign.
+use_frameworks! :linkage => :static
 
 # workaround to avoid Xcode caching of Pods that requires
 # Product -> Clean Build Folder after new Cordova plugins installed

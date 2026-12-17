@@ -110,6 +110,16 @@ workflows:
           fi
           echo "== binary architectures"
           lipo -info "$APP/App" || true
+          echo "== linked libraries of the app binary"
+          otool -L "$APP/App" | head -40 || true
+          echo "== nested dylibs check (static linkage must leave none)"
+          NESTED=$(find "$APP" -name "*.dylib" -o -name "*.framework" | sort)
+          if [ -n "$NESTED" ]; then
+            echo "$NESTED"
+            echo "FOUND NESTED DYLIBS OR FRAMEWORKS - the pods are still linked dynamically"
+            exit 1
+          fi
+          echo "no nested dylibs or frameworks in the bundle"
 
     artifacts:
       - ios/App/out/Sallefny-unsigned.ipa
