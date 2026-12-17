@@ -1,5 +1,5 @@
 /* Sallefny demo — offline app shell */
-const CACHE = 'sallefny-v5';
+const CACHE = 'sallefny-v6';
 const ASSETS = [
   './',
   './index.html',
