@@ -183,6 +183,11 @@ p{margin:0}
 .hero-txt{padding:30px 30px}
 .hero h1{font-size:31px; margin-bottom:10px; letter-spacing:-.5px}
 .hero p{color:#cfd8e2; font-size:15px; max-width:46ch}
+/* hero copy: headline, two-line lead, bold accent, lighter brand line */
+.hero-lead{line-height:1.85; margin-top:2px}
+.hero-accent{color:#ffd24a !important; font-weight:700; font-size:17px !important; margin-top:10px; line-height:1.7}
+.hero-brand{color:#9fb0c2 !important; font-size:14px !important; margin-top:12px; line-height:1.7; letter-spacing:.2px}
+
 .hero-cta{display:flex; gap:10px; margin-top:18px; flex-wrap:wrap}
 .hero-art{position:relative; height:100%; min-height:230px; background:
   radial-gradient(circle at 70% 30%,rgba(255,179,0,.35),transparent 55%),
@@ -372,6 +377,9 @@ p{margin:0}
   .card-price{font-size:16px}
   .hero-txt{padding:20px}
   .hero h1{font-size:22px}
+  .hero-accent{font-size:15px !important}
+  .hero-lead{font-size:14px}
+  .hero-brand{font-size:13px !important}
   .gal{grid-template-columns:1fr}
   .gal-thumbs{flex-direction:row; order:2}
   .line{grid-template-columns:74px minmax(0,1fr); }
@@ -1855,8 +1863,11 @@ window.__BRAND__ = {"favicon-64.png":"data:image/png;base64,iVBORw0KGgoAAAANSUhE
       account: 'حسابي', orders: 'طلباتي', cart: 'السلة', login: 'دخول', logout: 'خروج',
       ownerPanel: 'لوحة المالك', admin: 'الإدارة', signup: 'تسجيل',
       tagline: 'ليه تشتريها؟', simChip: 'نسخة تجريبية', simOnly: 'نسخة تجريبية للعرض', visaNote: 'بيتخصم المبلغ عند تأكيد الطلب.',
-      heroTitle: 'كل حاجة محتاجها، من حد عنده',
-      heroSub: 'إحنا بناخد القطعة من صاحبها، نوصّلها، نفحصها، ونرجّعها تاني. وانت بتحجز نفس القطعة اللي شايفها قدامك.',
+      heroTitle: 'كل اللي محتاجه، ممكن تلاقيه عند حد تاني!',
+      heroLine1: 'اختار القطعة اللي تعجبك واحجزها، وإحنا نستلمها من صاحبها، نفحصها، ونوصلها لحد باب بيتك.',
+      heroLine2: 'وبعد ما تخلص استخدامها، نرجّعها لصاحبها.',
+      heroAccent: 'أنت تختار.. وإحنا علينا الباقي! ❤️',
+      heroBrand: 'سلفني .. اللي محتاجه مش لازم تشتريه!.',
       browse: 'اتفرج على القطع', listItem: 'انشر قطعتك',
       catsTitle: 'اتفرج على الأقسام', featured: 'الأكثر طلبًا', packages: 'باكدجات جاهزة',
       howTitle: 'إزاي سلفني بتشتغل',
@@ -1935,6 +1946,10 @@ window.__BRAND__ = {"favicon-64.png":"data:image/png;base64,iVBORw0KGgoAAAANSUhE
       ownerPanel: 'Owner panel', admin: 'Admin', signup: 'Sign up',
       tagline: 'Just Rent It!', simChip: 'Demo build', simOnly: 'Demo build for display', visaNote: 'Charged when you confirm the order.',
       heroTitle: 'Everything you need, from someone who has it',
+      heroLine1: '',
+      heroLine2: '',
+      heroAccent: '',
+      heroBrand: '',
       heroSub: 'The platform collects the item from its owner, delivers it, inspects it and returns it. Renters book the exact unit they see, never a generic product.',
       browse: 'Browse listings', listItem: 'List your item',
       catsTitle: 'Browse categories', featured: 'Most booked', packages: 'Ready-made packages',
@@ -2585,7 +2600,10 @@ window.__BRAND__ = {"favicon-64.png":"data:image/png;base64,iVBORw0KGgoAAAANSUhE
     var newest = await API.listings({ sort: 'relevance', limit: 12 });
     var heroImg = U.img((Core.PHOTO_INDEX['ca02'] || Core.PHOTO_INDEX['pa01'] || [''])[0]);
     return '<section class="hero">' +
-      '<div class="hero-txt"><h1>' + esc(t('heroTitle')) + '</h1><p>' + esc(t('heroSub')) + '</p>' +
+      '<div class="hero-txt"><h1>' + esc(t('heroTitle')) + '</h1>' +
+        '<p class="hero-lead">' + esc(t('heroLine1')) + '<br>' + esc(t('heroLine2')) + '</p>' +
+        (t('heroAccent') ? '<p class="hero-accent">' + esc(t('heroAccent')) + '</p>' : '') +
+        (t('heroBrand') ? '<p class="hero-brand">' + esc(t('heroBrand')) + '</p>' : '') +
         '<div class="hero-cta"><a class="btn" href="#/search">' + esc(t('browse')) + '</a>' +
         '<a class="btn btn-ghost" href="#/owner">' + esc(t('listItem')) + '</a></div>' +
         '</div>' +
