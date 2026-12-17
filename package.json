@@ -1,0 +1,20 @@
+{
+  "name": "sallefny-mobile",
+  "version": "1.0.0",
+  "description": "Sallefny mobile shell: Android + iOS + PWA over the offline standalone build",
+  "main": "index.js",
+  "scripts": {
+    "sync": "cap copy android && cap copy ios",
+    "build:android": "cd android && ./gradlew assembleDebug",
+    "pwa": "node ../tools/build-pwa.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@capacitor/android": "^6.2.4",
+    "@capacitor/cli": "^6.2.4",
+    "@capacitor/core": "^6.2.4",
+    "@capacitor/ios": "^6.2.4"
+  }
+}

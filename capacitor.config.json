@@ -1,0 +1,9 @@
+{
+  "appId": "com.sallefny.app",
+  "appName": "سلفني",
+  "webDir": "www",
+  "backgroundColor": "#FEE75D",
+  "android": { "allowMixedContent": false, "backgroundColor": "#FEE75D" },
+  "ios": { "backgroundColor": "#FEE75D", "contentInset": "always" },
+  "server": { "androidScheme": "https" }
+}

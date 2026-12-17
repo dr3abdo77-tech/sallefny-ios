@@ -1,0 +1,116 @@
+name: iOS unsigned IPA
+
+# Builds an UNSIGNED .ipa on a GitHub-hosted macOS runner and uploads it as an artifact.
+# An unsigned ipa cannot be installed as-is: Sideloadly (or Xcode/AltStore) re-signs it
+# with your own Apple ID. This workflow never needs an Apple account or a certificate.
+#
+# Repo layout assumption: the repository root is the CONTENTS of the "mobile" folder
+# (package.json, package-lock.json, www/, ios/, android/, .github/ at the top level).
+#
+# Runner/Xcode pins checked against actions/runner-images on 2026-12-17:
+#   macos-14 (Sonoma) is retired for GitHub Actions (arm64 retired 2026-11-02).
+#   macos-15 image ships Xcode 16.4 as the default at /Applications/Xcode_16.4.app.
+#   macos-26 image ships Xcode 26.6 as the default at /Applications/Xcode_26.6.app;
+#   switch runs-on and the xcode-select path together if you want the newer toolchain.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-ios:
+    name: Build unsigned IPA
+    runs-on: macos-15
+    timeout-minutes: 45
+
+    env:
+      # keep these two in step: the runner image and the Xcode inside it
+      XCODE_APP: /Applications/Xcode_16.4.app
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: |
+          if [ ! -d "$XCODE_APP" ]; then
+            echo "::error::$XCODE_APP not found on this runner image. Installed Xcodes:"
+            ls -d /Applications/Xcode*.app || true
+            exit 1
+          fi
+          sudo xcode-select -s "$XCODE_APP"
+          xcodebuild -version
+
+      - name: Set up Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+
+      - name: Install JS dependencies
+        run: npm ci
+
+      - name: Copy the web build into the iOS project
+        run: npx cap copy ios
+
+      - name: Cache CocoaPods
+        uses: actions/cache@v4
+        with:
+          path: |
+            ios/App/Pods
+            ~/Library/Caches/CocoaPods
+          key: pods-${{ runner.os }}-${{ hashFiles('ios/App/Podfile.lock') }}
+          restore-keys: |
+            pods-${{ runner.os }}-
+
+      - name: Install Pods
+        working-directory: ios/App
+        run: pod install --repo-update
+
+      - name: Show scheme (debug aid)
+        working-directory: ios/App
+        run: xcodebuild -list -workspace App.xcworkspace
+
+      - name: Build for device (no code signing)
+        working-directory: ios/App
+        run: |
+          xcodebuild \
+            -workspace App.xcworkspace \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGN_ENTITLEMENTS="" \
+            build
+
+      - name: Package the .app into an unsigned .ipa
+        working-directory: ios/App
+        run: |
+          set -euo pipefail
+          APP_PATH="build/Build/Products/Release-iphoneos/App.app"
+          if [ ! -d "$APP_PATH" ]; then
+            echo "App.app not found, listing build products:" >&2
+            find build/Build/Products -maxdepth 3 -name "*.app" >&2
+            exit 1
+          fi
+          rm -rf out && mkdir -p out/Payload
+          cp -R "$APP_PATH" out/Payload/
+          cd out
+          zip -qry Sallefny-unsigned.ipa Payload
+          ls -lh Sallefny-unsigned.ipa
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sallefny-unsigned-ipa
+          path: ios/App/out/Sallefny-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14

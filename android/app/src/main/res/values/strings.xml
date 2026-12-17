@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">سلفني</string>
+    <string name="title_activity_main">سلفني</string>
+    <string name="package_name">com.sallefny.app</string>
+    <string name="custom_url_scheme">com.sallefny.app</string>
+</resources>
