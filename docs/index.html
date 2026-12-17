@@ -71,12 +71,14 @@ p{margin:0}
 
 /* ---------- header ---------- */
 .hdr{position:sticky; top:0; z-index:50; box-shadow:var(--shadow)}
-.hdr-top{background:var(--brand-yellow); color:var(--ink)}
-.hdr-row{display:flex; align-items:center; gap:16px; height:84px}
+.hdr-top{background:var(--brand-yellow); color:var(--ink); overflow:visible}
+/* the bar must grow with the lockup: a fixed height let the tagline spill under the
+   category bar and look cut on the user's phone */
+.hdr-row{display:flex; align-items:center; gap:16px; min-height:84px; height:auto; padding-block:10px}
 .brand{display:flex; align-items:center; gap:8px; flex:0 0 auto}
 /* brand lockup: mascot + wordmark (raster, never upscaled) + tagline (live text, always sharp) */
 .lk{display:inline-flex; align-items:center; gap:10px; flex:0 0 auto}
-.lk-txt{display:flex; flex-direction:column; align-items:flex-start; gap:6px; min-width:0}
+.lk-txt{display:flex; flex-direction:column; align-items:flex-start; gap:4px; min-width:0; overflow:visible}
 /* wordmark bitmaps carry 12.5% transparent padding above and below the ink (see
    tools/build-wordmarks.py), so no glyph — Arabic ي bowl included — can be cut at the
    edge. Heights below are chosen so the ink keeps the size it had before the padding. */
@@ -84,9 +86,9 @@ p{margin:0}
 /* Arabic descenders sit below the baseline: line-height 1 clipped them, and the tagline
    needs a real gap from the wordmark instead of being tucked under it */
 .lk-tag{color:var(--coral); font-weight:600; line-height:1.5; white-space:nowrap; letter-spacing:0}
-.lk-hdr .lk-mark{height:56px}
-.lk-hdr .lk-word{height:38px}
-.lk-hdr .lk-tag{font-size:13px}
+.lk-hdr .lk-mark{height:46px}
+.lk-hdr .lk-word{height:32px}
+.lk-hdr .lk-tag{font-size:12px}
 .lk-auth{flex-direction:column; gap:14px; align-items:center}
 .lk-auth .lk-txt{align-items:center; gap:10px}
 .lk-auth .lk-mark{height:150px}
@@ -415,7 +417,7 @@ html[lang="en"] .hero h1{max-width:20ch}
 /* header: slow idle bob on the mascot, one shine pass on the tagline on hover/focus */
 .lk-hdr .lk-mark{animation:lkBob 3.8s ease-in-out infinite; transform-origin:50% 90%; will-change:transform}
 .brand:hover .lk-hdr .lk-mark,.brand:focus-visible .lk-hdr .lk-mark{animation-play-state:paused}
-.lk-tag{position:relative; overflow:hidden; padding-block:4px}
+.lk-tag{position:relative; overflow:hidden; padding-block:2px}
 .lk-tag::after{content:""; position:absolute; inset:0; opacity:0; pointer-events:none;
   background:linear-gradient(100deg,transparent 28%,rgba(255,255,255,.9) 50%,transparent 72%);
   transform:translateX(-140%) skewX(-18deg)}
